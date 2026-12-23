@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060b">
+<title>MotoGlow</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  /* Fonts bundled in fonts/ (SIL Open Font License) so the app works offline. */
+  @font-face { font-family: "Orbitron"; src: url(fonts/Orbitron.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: "Rajdhani"; src: url(fonts/Rajdhani-Medium.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Rajdhani"; src: url(fonts/Rajdhani-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Share Tech Mono"; src: url(fonts/ShareTechMono.woff2) format("woff2"); font-display: swap; }
+
+  :root {
+    --bg: #05060b; --panel: rgba(9, 13, 26, .86); --panel2: #0c1326; --line: #1a2b4d;
+    --text: #d6f6ff; --dim: #6c84a8; --cyan: #00f0ff; --pink: #ff2a6d; --yellow: #fcee0a;
+    --ok: #39ff88; --warn: #fcee0a; --accent: var(--pink);
+    --cut: 10px;
+    --mono: "Share Tech Mono", ui-monospace, Consolas, monospace;
+    --head: "Orbitron", "Rajdhani", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; color: var(--text); font: 500 16px/1.35 "Rajdhani", "Segoe UI", Roboto, sans-serif; }
+  body {
+    min-height: 100vh; padding-bottom: calc(70px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse 80% 50% at 10% -10%, rgba(255, 42, 109, .20), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 110% 35%, rgba(0, 240, 255, .14), transparent 60%),
+      linear-gradient(rgba(0, 240, 255, .045) 1px, transparent 1px) 0 0 / 26px 26px,
+      linear-gradient(90deg, rgba(0, 240, 255, .045) 1px, transparent 1px) 0 0 / 26px 26px,
+      var(--bg);
+    background-attachment: fixed;
+  }
+  /* CRT scanlines over everything */
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .15) 0 1px, transparent 1px 3px); }
+
+  /* Angular cut-corner buttons */
+  button { font: 700 14px/1 "Rajdhani", sans-serif; text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--cyan); background: rgba(0, 240, 255, .07); border: 1px solid rgba(0, 240, 255, .4);
+    padding: 12px 14px; cursor: pointer; border-radius: 0;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+  button:active { transform: translateY(1px); filter: brightness(1.3); }
+  button.primary { background: var(--pink); border-color: var(--pink); color: #0d0008;
+    background-image: linear-gradient(100deg, transparent 70%, rgba(255, 255, 255, .25) 70% 74%, transparent 74%); }
+  button:disabled { opacity: .4; }
+  input[type=text] { font: 500 16px "Rajdhani", sans-serif; color: var(--text); background: rgba(0, 240, 255, .05);
+    border: 1px solid var(--line); border-left: 3px solid var(--cyan); padding: 11px 12px; width: 100%; border-radius: 0; outline: none; }
+  input[type=text]:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, .3); }
+  input[type=text]::placeholder { color: var(--dim); font-family: var(--mono); font-size: 13px; text-transform: uppercase; }
+
+  /* Neon sliders with diamond thumbs */
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--pink), var(--cyan));
+    box-shadow: 0 0 8px rgba(0, 240, 255, .5); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px;
+    background: var(--bg); border: 2px solid #fff; transform: rotate(45deg); box-shadow: 0 0 10px var(--cyan); }
+  input[type=range]::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--pink), var(--cyan)); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; background: var(--bg); border: 2px solid #fff; border-radius: 0; transform: rotate(45deg); }
+
+  header { position: sticky; top: 0; z-index: 5; background: rgba(5, 6, 11, .92); backdrop-filter: blur(8px);
+    padding: 12px 14px 10px; }
+  header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, var(--pink), var(--cyan) 60%, transparent); box-shadow: 0 0 8px var(--cyan); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .grow { flex: 1; }
+  h1 { margin: 0; font: 900 19px var(--head); letter-spacing: 2px; color: #fff; white-space: nowrap;
+    text-shadow: 1px 0 rgba(0, 240, 255, .8), -1px 0 rgba(255, 42, 109, .8); animation: glitch 6s infinite steps(1); }
+  h1 span { color: var(--pink); text-shadow: 0 0 10px var(--pink); }
+  h1 i { font-style: normal; color: var(--cyan); }
+  @keyframes glitch {
+    0%, 91%, 100% { transform: none; }
+    92% { transform: translateX(2px) skewX(-12deg); text-shadow: -3px 0 var(--cyan), 3px 0 var(--pink); }
+    93% { transform: translateX(-2px); clip-path: inset(0 0 45% 0); }
+    94% { transform: none; clip-path: none; }
+    95% { transform: translateX(1px) skewX(8deg); }
+  }
+  .pill { font: 13px var(--mono); text-transform: uppercase; padding: 5px 8px; color: var(--dim);
+    border: 1px solid var(--line); background: rgba(0, 0, 0, .4); white-space: nowrap; cursor: pointer;
+    max-width: 128px; overflow: hidden; text-overflow: ellipsis; }
+  .pill::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: var(--dim); }
+  .pill.ok { color: var(--ok); border-color: rgba(57, 255, 136, .4); }
+  .pill.ok::before { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .pill.warn { color: var(--warn); border-color: rgba(252, 238, 10, .4); }
+  .pill.warn::before { background: var(--warn); animation: blink .8s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .power { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; flex: none;
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .power.on { background: var(--pink); color: #0d0008; }
+  .slider-row { margin-top: 10px; }
+  .slider-row label { font: 12px var(--mono); text-transform: uppercase; letter-spacing: 1px; color: var(--dim);
+    min-width: 84px; white-space: nowrap; }
+
+  main { padding: 14px; }
+  section.tab { display: none; }
+  section.tab.active { display: block; animation: boot .25s ease-out; }
+  @keyframes boot { from { opacity: 0; transform: translateY(6px); } }
+  /* HUD panels with corner brackets */
+  .card { position: relative; background: var(--panel); border: 1px solid var(--line); padding: 14px; margin-bottom: 14px; }
+  .card::before, .card::after { content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; }
+  .card::before { top: -1px; left: -1px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .card::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--pink); border-right: 2px solid var(--pink); }
+  .card h2 { margin: 0 0 12px; font: 13px var(--mono); color: var(--yellow); text-transform: uppercase; letter-spacing: 2px; }
+  .card h2::before { content: "// "; color: var(--pink); }
+  .muted { color: var(--dim); font-size: 14px; }
+
+  .preview { height: 8px; margin: 14px 0 0; transition: background .08s linear, box-shadow .08s linear; }
+  .wheelwrap { position: relative; width: min(300px, 76vw); aspect-ratio: 1; margin: 6px auto 0; }
+  .wheelwrap::before { content: ""; position: absolute; inset: -10px; border-radius: 50%;
+    border: 1px dashed rgba(0, 240, 255, .35); animation: spin 40s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .wheelwrap canvas { width: 100%; height: 100%; display: block; border-radius: 50%; touch-action: none; cursor: crosshair;
+    box-shadow: 0 0 30px rgba(0, 240, 255, .25), 0 0 60px rgba(255, 42, 109, .15); }
+  .wthumb { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; pointer-events: none;
+    border: 3px solid #fff; box-shadow: 0 0 0 2px #000, 0 0 14px #fff; }
+  .hexout { margin-top: 14px; text-align: center; font: 15px var(--mono); letter-spacing: 1px; color: var(--cyan); }
+  .hexout b { color: #fff; font-weight: normal; }
+  .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .swatch { aspect-ratio: 1; padding: 0; border: 0; --cut: 8px; }
+  .swatch.sel { outline: 2px solid #fff; outline-offset: -4px; }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; scrollbar-width: none; }
+  .chip { flex: none; font: 13px var(--mono); padding: 8px 12px; --cut: 6px; }
+  .chip.sel { background: var(--cyan); color: #00161a; }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .item { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line);
+    border-left: 3px solid var(--line); padding: 10px 12px; cursor: pointer; }
+  .item.active { border-left-color: var(--pink); background: linear-gradient(90deg, rgba(255, 42, 109, .16), var(--panel) 60%); }
+  .item .name { flex: 1; min-width: 0; font-weight: 700; font-size: 16px; }
+  .item .name small { display: block; color: var(--dim); font: 11px var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+  .bar { display: flex; width: 70px; height: 10px; flex: none; box-shadow: 0 0 8px rgba(0, 240, 255, .2); }
+  .bar i { flex: 1; }
+  .star { background: none; border: none; padding: 4px 6px; font-size: 18px; color: var(--dim); clip-path: none; text-transform: none; }
+  .star.on { color: var(--yellow); text-shadow: 0 0 8px var(--yellow); }
+
+  .fxgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fxgrid button.sel { background: var(--pink); border-color: var(--pink); color: #0d0008; }
+  .colorlist { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .cdot { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; position: relative; padding: 0;
+    clip-path: none; box-shadow: 0 0 10px rgba(255, 255, 255, .25); }
+  .cdot.add { border: 1px dashed var(--cyan); background: transparent; color: var(--cyan); font-size: 22px; box-shadow: none; }
+  .cdot .x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; z-index: 1; border-radius: 50%;
+    background: #000; color: var(--pink); font: 13px/17px var(--mono); text-align: center; border: 1px solid var(--pink); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: rgba(5, 6, 11, .96);
+    padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), var(--pink), transparent); }
+  nav button { flex: 1; border: none; background: none; padding: 9px 0 11px; color: var(--dim); clip-path: none;
+    font: 11px var(--mono); letter-spacing: 1.5px; position: relative; }
+  nav button svg { display: block; margin: 0 auto 4px; width: 22px; height: 22px; }
+  nav button.sel { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+  nav button.sel svg { filter: drop-shadow(0 0 5px var(--cyan)); }
+  nav button.sel::before { content: ""; position: absolute; top: 0; left: 25%; right: 25%; height: 2px;
+    background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+
+  .banner { background: rgba(252, 238, 10, .08); border: 1px solid var(--yellow); color: var(--yellow); padding: 12px; margin-bottom: 14px; display: none; }
+  [hidden] { display: none !important; }
+  #editBar { position: relative; margin-top: 10px; background: rgba(255, 42, 109, .08); border: 1px solid var(--pink); padding: 10px; }
+  #editBar .row button { padding: 7px 12px; }
+  #editBar input { margin-top: 8px; }
+  #editBar p { margin: 6px 0 0; font-size: 13px; }
+  #editBar .actions { margin-top: 8px; }
+  .edittitle { font: 13px var(--mono); color: var(--pink); letter-spacing: 2px; text-transform: uppercase; }
+
+  .modal { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .75); display: flex; align-items: flex-end; justify-content: center; }
+  .modal .card { width: 100%; max-width: 480px; margin: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); animation: boot .2s ease-out; }
+  .mini { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 14px; }
+  .mini button { aspect-ratio: 1; padding: 0; border: 0; --cut: 5px; box-shadow: inset 0 0 0 1px rgba(0, 240, 255, .45); }
+
+  .toast { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); background: #000; color: var(--cyan);
+    border: 1px solid var(--cyan); padding: 10px 16px; font: 14px var(--mono); opacity: 0; white-space: nowrap;
+    transition: opacity .2s; pointer-events: none; z-index: 30; box-shadow: 0 0 16px rgba(0, 240, 255, .35); }
+  .toast::before { content: "> "; color: var(--pink); }
+  .toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { h1, .wheelwrap::before, section.tab.active { animation: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="row">
+    <h1 class="grow">MOTO<i>//</i><span>GLOW</span></h1>
+    <span id="status" class="pill" title="Tap to show the connection log">Not connected</span>
+    <button id="connectBtn" class="primary">Connect</button>
+    <button id="powerBtn" class="power" title="Power" aria-label="Power"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+  </div>
+  <div class="row slider-row">
+    <label for="bri">Brightness</label>
+    <input id="bri" type="range" min="1" max="100" value="100">
+  </div>
+  <div id="editBar" hidden>
+    <div class="row">
+      <span class="grow edittitle">&#9998; Editing preset</span>
+      <button id="editUp" title="Move up in the list">&uarr;</button>
+      <button id="editDown" title="Move down in the list">&darr;</button>
+    </div>
+    <input id="editName" type="text" placeholder="Preset name" maxlength="40">
+    <p class="muted">Change anything on any tab (color, effect, custom style, speed, brightness), then save. It saves what's playing.</p>
+    <div class="actions">
+      <button id="editSave" class="primary grow">Save changes</button>
+      <button id="editCopy">Save as new</button>
+      <button id="editCancel">Cancel</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="logCard" class="card" hidden>
+    <div class="row"><h2 class="grow" style="margin:0">Connection log</h2><button id="logHide">Hide</button></div>
+    <pre id="logText" style="white-space:pre-wrap;font:12px var(--mono);color:var(--dim);margin:10px 0 0"></pre>
+  </div>
+  <div id="noBle" class="banner">This browser can't use Bluetooth. Open this page in <b>Chrome on Android</b> (or Chrome/Edge on a PC).</div>
+
+  <!-- COLOR -->
+  <section id="tab-color" class="tab active">
+    <div class="card">
+      <h2>Color wheel</h2>
+      <div class="wheelwrap"><canvas id="wheel"></canvas><div id="wheelThumb" class="wthumb"></div></div>
+      <div id="colorHex" class="hexout"></div>
+      <div id="colorPreview" class="preview"></div>
+    </div>
+    <div class="card">
+      <h2>Quick colors</h2>
+      <div id="swatches" class="swatches"></div>
+    </div>
+  </section>
+
+  <!-- EFFECTS (built into the controller) -->
+  <section id="tab-effects" class="tab">
+    <div class="card">
+      <div class="row slider-row" style="margin-top:0"><label for="spd">Effect speed</label><input id="spd" type="range" min="0" max="100" value="50"></div>
+      <p class="muted" style="margin:8px 0 0">These run on the controller itself, so they keep going with your phone off.</p>
+    </div>
+    <input id="search" type="text" placeholder="Search 234 effects + scenes...">
+    <div id="cats" class="chips"></div>
+    <div id="effectList" class="list"></div>
+  </section>
+
+  <!-- CUSTOM (generated by the app) -->
+  <section id="tab-custom" class="tab">
+    <div class="card">
+      <h2>Style</h2>
+      <div id="fxgrid" class="fxgrid"></div>
+    </div>
+    <div class="card">
+      <h2>Colors</h2>
+      <div id="customColors" class="colorlist"></div>
+      <p class="muted" id="colorHint" style="margin:12px 0 0">Tap a color to change it. Tap + to add one.</p>
+    </div>
+    <div class="card">
+      <div class="row slider-row" style="margin-top:0"><label for="cspd">Speed</label><input id="cspd" type="range" min="1" max="100" value="50"></div>
+      <div id="customPreview" class="preview"></div>
+      <div class="actions">
+        <button id="customPlay" class="primary grow">&#9654; Play</button>
+        <button id="customSave">Save as preset</button>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Custom styles are drawn by your phone in real time, so keep this app open (the screen stays on while one plays).</p>
+    </div>
+  </section>
+
+  <!-- PRESETS -->
+  <section id="tab-presets" class="tab">
+    <div class="card">
+      <div class="row">
+        <button id="saveCurrent" class="primary grow">Save what's playing now</button>
+      </div>
+    </div>
+    <div id="presetList" class="list"></div>
+    <div class="card" style="margin-top:14px">
+      <h2>Playlist</h2>
+      <p class="muted" style="margin:0 0 10px">Tick presets with &#9745; to rotate through them automatically.</p>
+      <div class="row slider-row" style="margin-top:0"><label for="plSec">Every <span id="plSecVal">20</span>s</label><input id="plSec" type="range" min="3" max="120" value="20"></div>
+      <div class="actions"><button id="plPlay" class="grow">&#9654; Play playlist</button></div>
+    </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <div class="actions" style="margin-top:0">
+        <button id="exportBtn" class="grow">Export presets</button>
+        <button id="importBtn" class="grow">Import presets</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Color picker sheet (used by the Custom tab) -->
+<div id="picker" class="modal" hidden>
+  <div class="card">
+    <h2>Pick a color</h2>
+    <div class="wheelwrap"><canvas id="pickerWheel"></canvas><div id="pickerThumb" class="wthumb"></div></div>
+    <div id="pickerHex" class="hexout"></div>
+    <div id="pickerSwatches" class="mini"></div>
+    <div class="actions"><button id="pickerOk" class="primary grow">Done</button></div>
+  </div>
+</div>
+
+<nav>
+  <button data-tab="color" class="sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/></svg>Color</button>
+  <button data-tab="effects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Effects</button>
+  <button data-tab="custom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><rect x="14" y="4" width="4" height="4"/><rect x="8" y="10" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/></svg>Custom</button>
+  <button data-tab="presets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Presets</button>
+</nav>
+<div id="toast" class="toast"></div>
+
+<script src="effects.js"></script>
+<script>
+"use strict";
+
+/* ============================================================
+   Protocol: MELK-OC21 (Lotus Lamp X family). Every frame below
+   was verified on the real controller with the webcam tests.
+   ============================================================ */
+const SERVICE_UUID = "0000fff0-0000-1000-8000-00805f9b34fb";
+const WRITE_UUID   = "0000fff3-0000-1000-8000-00805f9b34fb";
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+const Proto = {
+  power: on => on ? [0x7E,0x00,0x04,0xF0,0x00,0x01,0xFF,0x00,0xEF]
+                  : [0x7E,0x00,0x04,0x00,0x00,0x00,0xFF,0x00,0xEF],
+  color: (r, g, b) => [0x7E,0x00,0x05,0x03,clamp(r,0,255),clamp(g,0,255),clamp(b,0,255),0x00,0xEF],
+  brightness: v => [0x7E,0x00,0x01,clamp(v,0,100),0x00,0x00,0x00,0x00,0xEF],
+  speed: v => [0x7E,0x00,0x02,clamp(v,0,100),0x00,0x00,0x00,0x00,0xEF],
+  effect: id => [0x7E,0x07,0x03,clamp(id,0,255),0x06,0xFF,0xFF,0x00,0xEF],
+  scene: id => [0x7E,0x07,0x31,clamp(id,0,255),0x07,0xFF,0xFF,0x00,0xEF],
+};
+
+/* ============================================================
+   Bluetooth connection with a "latest value wins" write queue:
+   a GATT characteristic accepts one write at a time, and while
+   dragging a slider only the newest value matters.
+   ============================================================ */
+class Lamp {
+  constructor() {
+    this.device = null; this.char = null; this.queue = new Map();
+    this.busy = false; this.seq = 0; this.wantConnected = false; this.onstatus = () => {};
+    this.onconnect = () => {};
+  }
+  get connected() { return !!this.char; }
+
+  async pick() {
+    if (this.connecting) { log("Already connecting, please wait"); return; }
+    log("Opening device chooser");
+    const dev = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "MELK" }, { namePrefix: "ELK" }],
+      optionalServices: [SERVICE_UUID],
+    });
+    log(`Chosen: "${dev.name}"`);
+    this._use(dev);
+    localStorage.setItem("mg.deviceId", dev.id);
+    await this.open();
+  }
+
+  async autoConnect() {
+    if (!navigator.bluetooth.getDevices) return false;
+    const id = localStorage.getItem("mg.deviceId");
+    const devices = await navigator.bluetooth.getDevices();
+    const dev = devices.find(d => d.id === id) || devices[0];
+    if (!dev || this.connecting || this.char) return false;
+    log(`Reconnecting to last controller "${dev.name}"`);
+    this._use(dev);
+    try { await this.open(); return true; }
+    catch { this.onstatus("Not connected", ""); return false; }
+  }
+
+  _use(dev) {
+    this.device = dev;
+    this._watched = this._watched || new WeakSet();
+    if (!this._watched.has(dev)) {   // one listener per device, however often it's chosen
+      dev.addEventListener("gattserverdisconnected", () => this._lost());
+      this._watched.add(dev);
+    }
+  }
+
+  /* Windows and Android often fail the first GATT connect, so retry a few times. */
+  async open() {
+    this.wantConnected = true;
+    this.connecting = true;
+    this.onstatus("Connecting...", "warn");
+    let lastErr;
+    try {
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        try {
+          log(`Connecting (try ${attempt})`);
+          const server = await this.device.gatt.connect();
+          log("Connected, looking for the light service (FFF0)");
+          const svc = await server.getPrimaryService(SERVICE_UUID);
+          this.char = await svc.getCharacteristic(WRITE_UUID);
+          log("Ready");
+          this.onstatus(this.device.name || "Connected", "ok");
+          this.onconnect();
+          this._pump();
+          return;
+        } catch (e) {
+          lastErr = e;
+          log(`Try ${attempt} failed: ${e.name}: ${e.message}`);
+          try { this.device.gatt.disconnect(); } catch { /* ignore */ }
+          await sleep(700 * attempt);
+        }
+      }
+    } finally { this.connecting = false; }
+    this.wantConnected = false;
+    throw lastErr;
+  }
+
+  async _lost() {
+    this.char = null;
+    if (this.connecting) return;          // open() is handling its own retries
+    if (!this.wantConnected) { this.onstatus("Not connected", ""); return; }
+    log("Connection dropped");
+    for (let round = 1; round <= 10 && !this.char; round++) {
+      this.onstatus(`Reconnecting (${round})...`, "warn");
+      try { await this.open(); return; } catch { await sleep(Math.min(1500 * round, 6000)); }
+      this.wantConnected = true;
+    }
+    if (!this.char) { this.wantConnected = false; this.onstatus("Lost connection", "warn"); }
+  }
+
+  disconnect() {
+    this.wantConnected = false;
+    if (this.device && this.device.gatt.connected) this.device.gatt.disconnect();
+  }
+
+  /* key: commands with the same key replace each other while waiting (e.g. "color"). */
+  send(bytes, key) {
+    this.queue.set(key || `cmd${this.seq++}`, Uint8Array.from(bytes));
+    this._pump();
+  }
+  drop(key) { this.queue.delete(key); }
+
+  async _pump() {
+    if (this.busy || !this.char) return;
+    this.busy = true;
+    try {
+      while (this.queue.size && this.char) {
+        const [key, data] = this.queue.entries().next().value;
+        this.queue.delete(key);
+        try {
+          if (this.char.writeValueWithoutResponse) await this.char.writeValueWithoutResponse(data);
+          else await this.char.writeValue(data);
+        } catch (e) { console.warn("write failed", e); await sleep(40); }
+      }
+    } finally { this.busy = false; }
+  }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const connLog = [];
+function log(msg) {
+  const line = `${new Date().toLocaleTimeString()}  ${msg}`;
+  console.log("[MotoGlow]", msg);
+  connLog.push(line); if (connLog.length > 25) connLog.shift();
+  const el = document.getElementById("logText"); if (el) el.textContent = connLog.join("\n");
+}
+const lamp = new Lamp();
+
+/* ============================================================
+   Color helpers
+   ============================================================ */
+function hsvToRgb(h, s, v) {
+  h = ((h % 360) + 360) % 360 / 60; const i = Math.floor(h), f = h - i;
+  const p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+  const [r, g, b] = [[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i % 6];
+  return [r * 255, g * 255, b * 255];
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+}
+const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgbToHex = (r, g, b) => "#" + [r, g, b].map(x => clamp(x, 0, 255).toString(16).padStart(2, "0")).join("");
+const mix = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f);
+const scale = (c, k) => c.map(x => x * k);
+const smooth = f => f * f * (3 - 2 * f);
+
+/* Hue/saturation color wheel drawn on a canvas: angle = hue, distance from center = saturation. */
+class ColorWheel {
+  constructor(canvas, thumb, onChange) {
+    Object.assign(this, { canvas, thumb, onChange, h: 0, s: 1, hex: "#ff0000", dragging: false, drawnSize: 0 });
+    new ResizeObserver(() => { this.draw(); this.place(); }).observe(canvas);   // also fires when its tab is shown
+    canvas.addEventListener("pointerdown", e => { this.dragging = true; canvas.setPointerCapture(e.pointerId); this.pick(e); });
+    canvas.addEventListener("pointermove", e => { if (this.dragging) this.pick(e); });
+    const end = () => { this.dragging = false; };
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", end);
+  }
+  draw() {
+    const css = this.canvas.clientWidth;
+    if (!css) return;
+    const n = Math.round(css * Math.min(window.devicePixelRatio || 1, 2));
+    if (n === this.drawnSize) return;
+    this.drawnSize = n;
+    this.canvas.width = this.canvas.height = n;
+    const ctx = this.canvas.getContext("2d"), img = ctx.createImageData(n, n), r = n / 2;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const dx = x + 0.5 - r, dy = y + 0.5 - r, d = Math.hypot(dx, dy) / r;
+        if (d > 1) continue;
+        const [R, G, B] = hsvToRgb(Math.atan2(dy, dx) * 180 / Math.PI, d, 1);
+        const o = (y * n + x) * 4;
+        img.data[o] = R; img.data[o + 1] = G; img.data[o + 2] = B;
+        img.data[o + 3] = Math.min(1, (1 - d) * r) * 255;   // smooth edge
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  set(hex) {
+    const [h, s] = rgbToHsv(...hexToRgb(hex));
+    this.h = h; this.s = s; this.hex = hex; this.place();
+  }
+  place() {
+    const r = this.canvas.clientWidth / 2, a = this.h * Math.PI / 180;
+    this.thumb.style.left = `${r + Math.cos(a) * this.s * r}px`;
+    this.thumb.style.top = `${r + Math.sin(a) * this.s * r}px`;
+    this.thumb.style.background = this.hex;
+  }
+  pick(e) {
+    const b = this.canvas.getBoundingClientRect(), r = b.width / 2;
+    const dx = e.clientX - b.left - r, dy = e.clientY - b.top - r;
+    this.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    this.s = Math.min(1, Math.hypot(dx, dy) / r);
+    this.hex = rgbToHex(...hsvToRgb(this.h, this.s, 1));
+    this.place();
+    this.onChange(this.hex);
+  }
+}
+let colorWheel = null;
+function showHex(el, hex) {
+  const [r, g, b] = hexToRgb(hex);
+  el.innerHTML = `<b>${hex.toUpperCase()}</b> // R${r} G${g} B${b}`;
+}
+
+/* ============================================================
+   Custom styles: functions of "beat" (one beat = one color step)
+   returning an [r,g,b] for the whole strip. They run on the phone
+   and stream colors to the controller ~25 times a second.
+   ============================================================ */
+const FX = {
+  fade:      { label: "Fade",      colors: ["#ff0000", "#0040ff"], fn: (b, c) => {
+                 const i = Math.floor(b), f = smooth(b - i);
+                 return mix(c[i % c.length], c[(i + 1) % c.length], f); } },
+  jump:      { label: "Jump",      colors: ["#ff0000", "#00ff00", "#0000ff"], fn: (b, c) => c[Math.floor(b) % c.length] },
+  breathe:   { label: "Breathe",   colors: ["#ff00c8"], fn: (b, c) => {
+                 const f = b - Math.floor(b); return scale(c[Math.floor(b) % c.length], Math.sin(Math.PI * f) ** 2); } },
+  strobe:    { label: "Strobe",    colors: ["#ffffff"], fn: (b, c) => {
+                 const f = b - Math.floor(b); return f < 0.35 ? c[Math.floor(b) % c.length] : [0, 0, 0]; } },
+  police:    { label: "Police",    colors: ["#ff0000", "#0000ff"], fn: (b, c) => {
+                 const f = b - Math.floor(b), on = f < 0.12 || (f > 0.24 && f < 0.36) || (f > 0.48 && f < 0.6);
+                 return on ? c[Math.floor(b) % c.length] : [0, 0, 0]; } },
+  heartbeat: { label: "Heartbeat", colors: ["#ff0010"], fn: (b, c) => {
+                 const f = b - Math.floor(b), col = c[Math.floor(b) % c.length];
+                 const pulse = (x, at, w) => Math.max(0, 1 - Math.abs(x - at) / w);
+                 return scale(col, Math.max(pulse(f, 0.08, 0.08), 0.7 * pulse(f, 0.3, 0.08), 0.04)); } },
+  rainbow:   { label: "Rainbow",   colors: [], fn: b => hsvToRgb((b / 6) * 360, 1, 1) },
+  flicker:   { label: "Fire",      colors: ["#ff5000", "#ff1800"], fn: null /* stateful, see engine */ },
+  lightning: { label: "Lightning", colors: ["#140030"], fn: null /* stateful, see engine */ },
+};
+
+const engine = {
+  timer: null, start: 0, beat: 0, last: "", wakeLock: null, fire: 0.6, flash: 0, mode: null,
+  stepSeconds(speed) { return 2.5 * Math.pow(0.03, (speed - 1) / 99); },   // speed 1 -> 2.5 s, 100 -> 0.075 s
+  colorAt(mode, now) {
+    const cols = (mode.colors.length ? mode.colors : ["#ffffff"]).map(hexToRgb);
+    // Advance by elapsed time / step length, so changing speed mid-play doesn't jump.
+    this.beat += (now - this.start) / 1000 / this.stepSeconds(mode.speed);
+    this.start = now;
+    const beat = this.beat;
+    if (mode.fx === "flicker") {
+      this.fire += (Math.random() - 0.5) * 0.35 * (0.3 + mode.speed / 70);
+      this.fire = Math.max(0.25, Math.min(1, this.fire));
+      const tint = mix(cols[0], cols[cols.length - 1], Math.random() * 0.5);
+      return scale(tint, this.fire);
+    }
+    if (mode.fx === "lightning") {
+      if (this.flash <= 0 && Math.random() < 0.004 + mode.speed / 4000) this.flash = 2 + Math.floor(Math.random() * 4);
+      if (this.flash > 0) { this.flash--; return Math.random() < 0.7 ? [255, 255, 255] : [120, 120, 255]; }
+      return cols[0];
+    }
+    return FX[mode.fx].fn(beat, cols);
+  },
+  play(mode) {
+    this.stop();
+    this.mode = mode; this.start = performance.now(); this.beat = 0; this.last = "";
+    this.timer = setInterval(() => {
+      const rgb = this.colorAt(this.mode, performance.now()).map(x => clamp(x, 0, 255));
+      const hex = rgbToHex(...rgb);
+      ui.paintPreview(hex);
+      if (hex !== this.last) { lamp.send(Proto.color(...rgb), "color"); this.last = hex; }
+    }, 40);
+    this.keepAwake(true);
+  },
+  stop() {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; lamp.drop("color"); }
+    this.mode = null; this.keepAwake(false);
+  },
+  async keepAwake(on) {
+    try {
+      if (on && !this.wakeLock && navigator.wakeLock) this.wakeLock = await navigator.wakeLock.request("screen");
+      if (!on && this.wakeLock) { await this.wakeLock.release(); this.wakeLock = null; }
+    } catch { /* not supported or denied */ }
+  },
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && engine.timer) { engine.wakeLock = null; engine.keepAwake(true); }
+});
+
+/* ============================================================
+   App state (saved on the phone)
+   ============================================================ */
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("mg." + k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem("mg." + k, JSON.stringify(v)); },
+};
+const DEFAULT_PRESETS = [
+  { name: "Cop lights",       mode: { type: "custom", fx: "police", colors: ["#ff0000", "#0000ff"], speed: 45 }, brightness: 100 },
+  { name: "Red breathe",      mode: { type: "custom", fx: "breathe", colors: ["#ff0000"], speed: 35 }, brightness: 100 },
+  { name: "Purple / teal fade", mode: { type: "custom", fx: "fade", colors: ["#a000ff", "#00ffc0"], speed: 30 }, brightness: 100 },
+  { name: "Campfire",         mode: { type: "custom", fx: "flicker", colors: ["#ff5000", "#ff1800"], speed: 50 }, brightness: 100 },
+  { name: "Rainbow cruise",   mode: { type: "custom", fx: "rainbow", colors: [], speed: 25 }, brightness: 100 },
+  { name: "Storm",            mode: { type: "custom", fx: "lightning", colors: ["#140030"], speed: 40 }, brightness: 100 },
+];
+const state = {
+  power: store.get("power", true),
+  brightness: store.get("brightness", 100),
+  speed: store.get("speed", 50),
+  mode: store.get("mode", { type: "color", color: "#ff0000" }),
+  custom: store.get("custom", { fx: "fade", colors: [...FX.fade.colors], speed: 50 }),
+  favs: new Set(store.get("favs", [])),
+  presets: store.get("presets", DEFAULT_PRESETS),
+};
+function save() {
+  store.set("power", state.power); store.set("brightness", state.brightness); store.set("speed", state.speed);
+  store.set("mode", state.mode); store.set("custom", state.custom); store.set("favs", [...state.favs]);
+  store.set("presets", state.presets);
+}
+
+/* Apply a mode: what's playing right now. */
+function apply(mode, { quiet = false } = {}) {
+  engine.stop();
+  playlist.stopIfUserAction(quiet);
+  state.mode = mode;
+  if (!state.power) { state.power = true; lamp.send(Proto.power(true), "power"); }
+  if (mode.type === "color") lamp.send(Proto.color(...hexToRgb(mode.color)), "color");
+  else if (mode.type === "effect") { lamp.send(Proto.effect(mode.id), "mode"); lamp.send(Proto.speed(state.speed), "speed"); }
+  else if (mode.type === "scene") lamp.send(Proto.scene(mode.id), "mode");
+  else if (mode.type === "custom") engine.play(mode);
+  save(); ui.refresh();
+}
+
+/* Re-send everything after (re)connecting, so the strip matches the app. */
+lamp.onconnect = () => {
+  lamp.send(Proto.power(state.power), "power");
+  lamp.send(Proto.brightness(state.brightness), "bri");
+  if (state.power) apply(state.mode, { quiet: true });
+};
+
+/* ============================================================
+   Playlist
+   ============================================================ */
+const playlist = {
+  timer: null, index: 0, applying: false,
+  start() {
+    const items = state.presets.filter(p => p.inPlaylist);
+    if (items.length < 2) { ui.toast("Tick at least 2 presets for a playlist"); return; }
+    this.index = 0; this.step(items);
+    this.timer = setInterval(() => this.step(state.presets.filter(p => p.inPlaylist)),
+                             Number($("plSec").value) * 1000);
+    ui.refresh();
+  },
+  step(items) {
+    if (!items.length) { this.stop(); return; }
+    const p = items[this.index++ % items.length];
+    this.applying = true; applyPreset(p); this.applying = false;
+  },
+  stop() { clearInterval(this.timer); this.timer = null; ui.refresh(); },
+  stopIfUserAction(quiet) { if (this.timer && !this.applying && !quiet) this.stop(); },
+};
+
+function applyPreset(p) {
+  state.brightness = p.brightness ?? state.brightness;
+  lamp.send(Proto.brightness(state.brightness), "bri");
+  if (p.speed != null) state.speed = p.speed;
+  if (p.mode.type === "custom") state.custom = { fx: p.mode.fx, colors: [...p.mode.colors], speed: p.mode.speed };
+  apply(structuredClone(p.mode));
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const SWATCHES = ["#ff0000", "#ff4000", "#ff8c00", "#ffd000", "#a0ff00", "#00ff00", "#00ff90", "#00ffff",
+                  "#0090ff", "#0000ff", "#7000ff", "#d000ff", "#ff00a0", "#ffffff", "#ffb060"];
+const CATS = ["All", "Favorites", "Scenes", "Basic", "Run", "RunBack", "Flow", "Trans", "Tail", "Water", "Curtain", "Other"];
+let currentCat = "All";
+
+const ui = {
+  status(text, cls) { const s = $("status"); s.textContent = text; s.className = "pill " + (cls || ""); 
+    $("connectBtn").textContent = lamp.connected ? "Disconnect" : "Connect"; },
+  toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove("show"), 2200); },
+  paintPreview(hex) {
+    for (const id of ["colorPreview", "customPreview"]) {
+      const el = $(id); el.style.background = hex; el.style.boxShadow = `0 0 24px ${hex}66`;
+    }
+  },
+  refresh() {
+    $("powerBtn").classList.toggle("on", state.power);
+    $("bri").value = state.brightness; $("spd").value = state.speed;
+    if (state.mode.type === "color") {
+      if (colorWheel && !colorWheel.dragging) colorWheel.set(state.mode.color);
+      showHex($("colorHex"), state.mode.color);
+      this.paintPreview(state.mode.color);
+    }
+    document.querySelectorAll(".swatch").forEach(el =>
+      el.classList.toggle("sel", state.mode.type === "color" && el.dataset.c === state.mode.color));
+    // Only rebuild lists that are on screen (the effect list has 260+ rows).
+    const tab = document.querySelector("section.tab.active").id;
+    if (tab === "tab-effects") this.renderEffects();
+    if (tab === "tab-custom") this.renderCustom();
+    if (tab === "tab-presets") this.renderPresets();
+    $("plPlay").textContent = playlist.timer ? "\u25A0 Stop playlist" : "\u25B6 Play playlist";
+    $("customPlay").textContent = state.mode.type === "custom" && engine.timer ? "\u25A0 Stop" : "\u25B6 Play";
+  },
+
+  renderEffects() {
+    const q = $("search").value.trim().toLowerCase();
+    const scenes = MG_SCENES.map(s => ({ ...s, tab: "Scenes", kind: "scene" }));
+    const effects = MG_EFFECTS.map(e => ({ ...e, kind: "effect" }));
+    let items = [...scenes, ...effects];
+    if (currentCat === "Favorites") items = items.filter(i => state.favs.has(`${i.kind}:${i.id}`));
+    else if (currentCat !== "All") items = items.filter(i => i.tab === currentCat);
+    if (q) items = items.filter(i => i.name.toLowerCase().includes(q) || String(i.id) === q);
+    const list = $("effectList");
+    list.innerHTML = "";
+    for (const it of items) {
+      const key = `${it.kind}:${it.id}`;
+      const row = document.createElement("div");
+      row.className = "item" + (state.mode.type === it.kind && state.mode.id === it.id ? " active" : "");
+      const bar = (it.colors && it.colors.length)
+        ? `<div class="bar" title="colors seen by the test camera">${it.colors.map(c => `<i style="background:${c}"></i>`).join("")}</div>` : "";
+      row.innerHTML = `<div class="name">${escapeHtml(it.name)}<small>${it.tab} #${it.id}</small></div>${bar}
+        <button class="star ${state.favs.has(key) ? "on" : ""}" aria-label="favorite">&#9733;</button>`;
+      row.addEventListener("click", e => {
+        if (e.target.closest(".star")) {
+          state.favs.has(key) ? state.favs.delete(key) : state.favs.add(key); save(); this.renderEffects(); return;
+        }
+        apply({ type: it.kind, id: it.id, name: it.name });
+      });
+      list.appendChild(row);
+    }
+    if (!items.length) list.innerHTML = `<p class="muted">Nothing here yet.</p>`;
+  },
+
+  renderCustom() {
+    const grid = $("fxgrid");
+    if (!grid.children.length) {
+      for (const [key, fx] of Object.entries(FX)) {
+        const b = document.createElement("button"); b.textContent = fx.label; b.dataset.fx = key;
+        b.onclick = () => {
+          const keepColors = state.custom.colors.length && FX[key].colors.length;
+          state.custom = { ...state.custom, fx: key, colors: keepColors ? state.custom.colors : [...FX[key].colors] };
+          customChanged();
+        };
+        grid.appendChild(b);
+      }
+    }
+    grid.querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.fx === state.custom.fx));
+    $("cspd").value = state.custom.speed;
+    const wrap = $("customColors"); wrap.innerHTML = "";
+    const usesColors = state.custom.fx !== "rainbow";
+    $("colorHint").textContent = usesColors ? "Tap a color to change it. Tap + to add one." : "Rainbow uses every color.";
+    if (!usesColors) return;
+    state.custom.colors.forEach((c, i) => {
+      const dot = document.createElement("button"); dot.className = "cdot"; dot.style.background = c;
+      dot.title = "Change color";
+      dot.innerHTML = state.custom.colors.length > 1 ? `<span class="x" title="Remove">&times;</span>` : "";
+      dot.onclick = e => {
+        if (e.target.closest(".x")) { state.custom.colors.splice(i, 1); customChanged(); return; }
+        picker.open(c, hex => { state.custom.colors[i] = hex; dot.style.background = hex; customChanged(false); });
+      };
+      wrap.appendChild(dot);
+    });
+    if (state.custom.colors.length < 8) {
+      const add = document.createElement("button"); add.className = "cdot add"; add.textContent = "+"; add.title = "Add a color";
+      add.onclick = () => { state.custom.colors.push(SWATCHES[(state.custom.colors.length * 4) % SWATCHES.length]); customChanged(); };
+      wrap.appendChild(add);
+    }
+  },
+
+  renderPresets() {
+    const list = $("presetList"); list.innerHTML = "";
+    state.presets.forEach((p, i) => {
+      const row = document.createElement("div"); row.className = "item" + (editor.index === i ? " active" : "");
+      const desc = p.mode.type === "custom" ? `Custom · ${FX[p.mode.fx]?.label}` :
+                   p.mode.type === "color" ? `Color ${p.mode.color}` :
+                   `${p.mode.type === "scene" ? "Scene" : "Effect"} · ${p.mode.name || "#" + p.mode.id}`;
+      const cols = p.mode.type === "custom" ? p.mode.colors : p.mode.type === "color" ? [p.mode.color] : [];
+      const bar = cols.length ? `<div class="bar">${cols.map(c => `<i style="background:${c}"></i>`).join("")}</div>` : "";
+      row.innerHTML = `<button class="star ${p.inPlaylist ? "on" : ""}" data-act="pl" title="in playlist">${p.inPlaylist ? "&#9745;" : "&#9744;"}</button>
+        <div class="name">${escapeHtml(p.name)}<small>${escapeHtml(desc)}</small></div>${bar}
+        <button class="star" data-act="edit" title="edit">&#9998;</button>
+        <button class="star" data-act="del" title="delete">&#128465;</button>`;
+      row.addEventListener("click", e => {
+        const act = e.target.closest("[data-act]")?.dataset.act;
+        if (act === "pl") { p.inPlaylist = !p.inPlaylist; save(); this.renderPresets(); return; }
+        if (act === "edit") { editor.start(i); return; }
+        if (act === "del") {
+          if (confirm(`Delete "${p.name}"?`)) { if (editor.index !== null) editor.close(false); state.presets.splice(i, 1); save(); this.renderPresets(); }
+          return;
+        }
+        applyPreset(p); ui.toast(`Playing ${p.name}`);
+      });
+      list.appendChild(row);
+    });
+  },
+};
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* Color picker sheet for the Custom tab: a wheel plus quick swatches. Changes apply live. */
+const picker = {
+  wheel: null, onInput: null,
+  init() {
+    this.wheel = new ColorWheel($("pickerWheel"), $("pickerThumb"), hex => this.input(hex));
+    for (const c of [...SWATCHES, "#000000"]) {
+      const b = document.createElement("button"); b.style.background = c; b.title = c;
+      b.onclick = () => { this.wheel.set(c); this.input(c); };
+      $("pickerSwatches").appendChild(b);
+    }
+    $("pickerOk").onclick = () => this.close();
+    $("picker").addEventListener("click", e => { if (e.target.id === "picker") this.close(); });
+  },
+  input(hex) { showHex($("pickerHex"), hex); if (this.onInput) this.onInput(hex); },
+  open(hex, onInput) {
+    this.onInput = onInput;
+    $("picker").hidden = false;
+    this.wheel.set(hex); showHex($("pickerHex"), hex);
+  },
+  close() { $("picker").hidden = true; this.onInput = null; ui.renderCustom(); },
+};
+
+/* rerender=false while a color picker is open: rebuilding the DOM would close it. */
+function customChanged(rerender = true) {
+  if (state.mode.type === "custom" && engine.timer) {
+    // Update the running style in place so the animation keeps playing.
+    engine.mode = state.mode = { type: "custom", ...structuredClone(state.custom) };
+  }
+  save();
+  if (rerender) ui.renderCustom();
+}
+
+/* Preset editor: load a preset, let the user change anything, save it back. */
+const editor = {
+  index: null,
+  start(i) {
+    playlist.stop();
+    this.index = i;
+    const p = state.presets[i];
+    applyPreset(p);
+    $("editName").value = p.name;
+    $("editBar").hidden = false;
+    const tab = p.mode.type === "custom" ? "custom" : p.mode.type === "color" ? "color" : "effects";
+    document.querySelector(`nav button[data-tab="${tab}"]`).click();
+  },
+  current() {
+    const mode = state.mode.type === "custom" ? { type: "custom", ...structuredClone(state.custom) }
+                                              : structuredClone(state.mode);
+    return { mode, brightness: state.brightness, speed: mode.type === "effect" ? state.speed : undefined };
+  },
+  save(asNew) {
+    const name = $("editName").value.trim() || "Untitled";
+    const p = { ...state.presets[this.index], name, ...this.current() };
+    if (asNew) { delete p.inPlaylist; state.presets.splice(this.index + 1, 0, p); }
+    else state.presets[this.index] = p;
+    save();
+    ui.toast(asNew ? `Saved copy "${name}"` : `Updated "${name}"`);
+    this.close();
+  },
+  move(d) {
+    const a = state.presets, j = this.index + d;
+    if (j < 0 || j >= a.length) return;
+    [a[this.index], a[j]] = [a[j], a[this.index]];
+    this.index = j; save(); ui.toast(`Moved to position ${j + 1}`); ui.refresh();
+  },
+  close(showList = true) {
+    this.index = null;
+    $("editBar").hidden = true;
+    if (showList) document.querySelector('nav button[data-tab="presets"]').click();
+  },
+};
+
+function savePreset(mode) {
+  const name = prompt("Preset name:", mode.name || (mode.type === "custom" ? FX[mode.fx].label : "My preset"));
+  if (!name) return;
+  state.presets.push({ name, mode: structuredClone(mode), brightness: state.brightness,
+                       speed: mode.type === "effect" ? state.speed : undefined });
+  save(); ui.renderPresets(); ui.toast(`Saved "${name}"`);
+}
+
+/* ---------- wire up controls ---------- */
+function setupUi() {
+  if (!navigator.bluetooth) { $("noBle").style.display = "block"; $("connectBtn").disabled = true; }
+
+  document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.toggle("sel", x === b));
+    document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+    window.scrollTo(0, 0);
+    ui.refresh();
+  }));
+
+  $("connectBtn").onclick = async () => {
+    if (lamp.connected) { lamp.disconnect(); return; }
+    try { await lamp.pick(); $("logCard").hidden = true; }
+    catch (e) {
+      if (e.name === "NotFoundError") { log("Chooser closed without picking a device"); ui.status("Not connected", ""); return; }
+      log(`Gave up: ${e.name}: ${e.message}`);
+      ui.status("Couldn't connect", "warn");
+      $("logCard").hidden = false;
+    }
+  };
+  $("powerBtn").onclick = () => {
+    state.power = !state.power;
+    if (!state.power) { engine.stop(); playlist.stop(); }
+    lamp.send(Proto.power(state.power), "power");
+    if (state.power) apply(state.mode, { quiet: true });
+    save(); ui.refresh();
+  };
+  $("bri").oninput = e => { state.brightness = +e.target.value; lamp.send(Proto.brightness(state.brightness), "bri"); save(); };
+  $("spd").oninput = e => { state.speed = +e.target.value; lamp.send(Proto.speed(state.speed), "speed"); save(); };
+
+  colorWheel = new ColorWheel($("wheel"), $("wheelThumb"), hex => apply({ type: "color", color: hex }));
+  picker.init();
+  const sw = $("swatches");
+  for (const c of SWATCHES) {
+    const b = document.createElement("button"); b.className = "swatch"; b.style.background = c; b.dataset.c = c;
+    b.onclick = () => apply({ type: "color", color: c }); sw.appendChild(b);
+  }
+
+  const cats = $("cats");
+  for (const c of CATS) {
+    const b = document.createElement("button"); b.className = "chip" + (c === currentCat ? " sel" : ""); b.textContent = c;
+    b.onclick = () => { currentCat = c; cats.querySelectorAll(".chip").forEach(x => x.classList.toggle("sel", x === b)); ui.renderEffects(); };
+    cats.appendChild(b);
+  }
+  $("search").oninput = () => ui.renderEffects();
+
+  $("cspd").oninput = e => { state.custom.speed = +e.target.value; customChanged(false); };
+  $("customPlay").onclick = () => {
+    if (state.mode.type === "custom" && engine.timer) { engine.stop(); ui.refresh(); return; }
+    apply({ type: "custom", ...structuredClone(state.custom) });
+  };
+  $("customSave").onclick = () => savePreset({ type: "custom", ...structuredClone(state.custom) });
+  $("saveCurrent").onclick = () => savePreset(state.mode);
+
+  $("logHide").onclick = () => { $("logCard").hidden = true; };
+  $("status").onclick = () => { $("logCard").hidden = !$("logCard").hidden; };   // tap status to see the log
+  $("editSave").onclick = () => editor.save(false);
+  $("editCopy").onclick = () => editor.save(true);
+  $("editCancel").onclick = () => editor.close();
+  $("editUp").onclick = () => editor.move(-1);
+  $("editDown").onclick = () => editor.move(1);
+
+  $("plSec").oninput = e => { $("plSecVal").textContent = e.target.value;
+    if (playlist.timer) { playlist.stop(); playlist.start(); } };
+  $("plPlay").onclick = () => playlist.timer ? playlist.stop() : playlist.start();
+
+  $("exportBtn").onclick = () => {
+    const blob = new Blob([JSON.stringify(state.presets, null, 1)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "motoglow-presets.json"; a.click();
+  };
+  $("importBtn").onclick = () => $("importFile").click();
+  $("importFile").onchange = async e => {
+    try {
+      const list = JSON.parse(await e.target.files[0].text());
+      if (!Array.isArray(list)) throw new Error("not a preset list");
+      state.presets.push(...list.filter(p => p && p.name && p.mode)); save(); ui.renderPresets();
+      ui.toast(`Imported ${list.length} presets`);
+    } catch (err) { ui.toast("Import failed: " + err.message); }
+    e.target.value = "";
+  };
+
+  lamp.onstatus = (t, c) => ui.status(t, c);
+  // Open a tab from the URL, e.g. index.html#effects
+  document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`)?.click();
+  ui.refresh();
+  if (navigator.bluetooth) lamp.autoConnect();
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js");
+}
+setupUi();
+</script>
+</body>
+</html>
