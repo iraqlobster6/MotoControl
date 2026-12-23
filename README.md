@@ -2,6 +2,8 @@
 
 A custom web app for MotoGlow motorcycle LEDs (Lotus Lamp X family Bluetooth controllers, e.g. `MELK-OC21`).
 
+**Live app: https://iraqlobster6.github.io/MotoControl/**
+
 **Open it in Chrome on Android**, tap **Connect**, and pick your controller. Use Chrome's menu → *Add to Home screen* to install it; it works offline after the first load.
 
 - **Color**: color wheel and quick colors
